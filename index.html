@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0d12">
+  <title>Cine2Gether</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b0d12;--panel:#151922;--line:#292f3e;--muted:#9ca3af;--gold:#fbbf24;--blue:#93c5fd}
+    *{box-sizing:border-box}
+    body{margin:0;padding:14px;background:var(--bg);color:#f3f4f6;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+    button,input{font:inherit}
+    .app{max-width:900px;margin:auto;display:grid;gap:12px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+    .topbar,.toolbar,.row,.actions,.user-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .topbar{justify-content:space-between}
+    .brand{font-size:1.2rem;font-weight:800;color:var(--gold)}
+    .badge{background:#242a3a;padding:5px 10px;border-radius:999px;font-size:.82rem}
+    .badge.vip{background:var(--gold);color:#111827;font-weight:800}
+    .grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(230px,1fr);gap:12px}
+    .stack{display:grid;gap:12px;align-content:start}
+    .row{margin-top:9px}
+    input{min-width:0;flex:1;background:#0e1118;color:#f3f4f6;border:1px solid #343b4c;border-radius:9px;padding:10px 12px}
+    input:focus{outline:2px solid #64748b;outline-offset:1px}
+    button{border:0;border-radius:9px;padding:10px 13px;background:var(--gold);color:#111827;font-weight:700;cursor:pointer}
+    button.secondary{background:#293044;color:#f3f4f6}
+    button.danger{background:#7f1d1d;color:white}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .player-box{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:10px;overflow:hidden}
+    #ytPlayer,#directPlayer{position:absolute;inset:0;width:100%;height:100%;border:0}
+    #directPlayer{display:none}
+    .placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px;color:var(--muted)}
+    .status{min-height:20px;margin-top:8px;color:var(--blue);font-size:.86rem;overflow-wrap:anywhere}
+    .results,.queue-list,.user-list,.chat-log{display:grid;gap:8px;margin-top:10px}
+    .result-item{display:flex;align-items:center;gap:10px;background:#10131a;border:1px solid #252b39;border-radius:10px;padding:8px;min-width:0}
+    .thumb{width:112px;height:63px;object-fit:cover;background:#000;border-radius:7px;flex-shrink:0}
+    .result-info{min-width:0;flex:1}
+    .result-title{font-size:.9rem;font-weight:650;overflow-wrap:anywhere;margin-bottom:7px}
+    .actions{gap:6px}
+    .actions button{font-size:.78rem;padding:8px 10px}
+    .queue-list,.user-list{list-style:none;padding:0}
+    .queue-item,.user-item{display:flex;justify-content:space-between;align-items:center;gap:8px;background:#10131a;padding:9px 10px;border-radius:9px;font-size:.85rem;min-width:0}
+    .queue-title{min-width:0;overflow-wrap:anywhere}
+    .chat-log{max-height:260px;overflow:auto}
+    .msg{background:#10131a;padding:8px 10px;border-radius:9px;font-size:.86rem;overflow-wrap:anywhere;white-space:pre-wrap}
+    .msg strong{color:var(--gold)}
+    .muted{color:var(--muted);font-size:.82rem}
+    .section-title{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .hidden{display:none!important}
+    @media(max-width:700px){body{padding:8px}.grid{grid-template-columns:1fr}.card{padding:11px}.thumb{width:92px;height:52px}.row>*{min-width:0}.row input{width:100%;flex-basis:100%}.row button{flex:1}.topbar{align-items:flex-start}}
+    @media(max-width:380px){.thumb{width:76px;height:48px}.result-item{gap:7px}.actions button{flex:1}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="card topbar">
+    <div class="brand">🎬 Cine2Gether</div>
+    <div class="toolbar">
+      <span class="badge" id="connectionBadge">Conectando…</span>
+      <span class="badge" id="userBadge">Invitado</span>
+      <span class="badge" id="roomBadge">Sala: general</span>
+    </div>
+  </header>
+
+  <section class="card">
+    <strong>Entrar o crear una sala</strong>
+    <div class="row">
+      <input id="nameInput" maxlength="24" placeholder="Tu nombre">
+      <input id="roomInput" maxlength="32" placeholder="Código de sala (ej. amigos)">
+      <button id="btnJoin">Entrar</button>
+    </div>
+    <p class="muted">Comparte el mismo código con tus amigos para reunirse en una sala. Usa letras, números, guion o guion bajo.</p>
+    <div class="row">
+      <input id="vipInput" type="password" autocomplete="off" placeholder="Clave VIP">
+      <button id="btnVip">Activar VIP</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <main class="stack">
+      <section class="card">
+        <div class="player-box">
+          <div id="ytPlayer"></div>
+          <video id="directPlayer" controls playsinline></video>
+          <div class="placeholder" id="placeholder">Busca un video o pega un enlace de YouTube o de un video directo.</div>
+        </div>
+        <div class="row">
+          <input id="searchInput" placeholder="Buscar en YouTube o pegar un enlace">
+          <button id="btnSearch">Buscar</button>
+          <button id="btnImport" class="secondary">Cargar</button>
+        </div>
+        <div class="row">
+          <button id="btnPlayPause" class="secondary">▶ / ⏸</button>
+          <button id="btnNext" class="secondary">Siguiente ⏭</button>
+          <span class="muted" id="controlHint">Controla la sala su anfitrión o un VIP.</span>
+        </div>
+        <div class="status" id="statusText" role="status" aria-live="polite"></div>
+        <div class="results" id="resultsBox"></div>
+      </section>
+      <section class="card">
+        <div class="section-title"><strong>Chat de la sala</strong><span class="muted">Máximo 300 caracteres</span></div>
+        <div class="chat-log" id="chatLog" aria-live="polite"></div>
+        <div class="row">
+          <input id="chatInput" maxlength="300" placeholder="Escribe un mensaje…">
+          <button id="btnSendChat">Enviar</button>
+        </div>
+      </section>
+    </main>
+
+    <aside class="stack">
+      <section class="card">
+        <div class="section-title"><strong>Reproduciendo ahora</strong></div>
+        <div id="nowPlaying" class="muted" style="margin-top:8px">No hay ningún video.</div>
+      </section>
+      <section class="card">
+        <div class="section-title"><strong>Cola</strong><span class="badge" id="queueCount">0</span></div>
+        <ul class="queue-list" id="queueList"></ul>
+        <button id="btnClearQueue" class="secondary" style="width:100%;margin-top:8px">Vaciar cola</button>
+      </section>
+      <section class="card">
+        <div class="section-title"><strong>Personas conectadas</strong><span class="badge" id="userCount">0</span></div>
+        <ul class="user-list" id="userList"></ul>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(() => {
+  const socket = io();
+  const $ = id => document.getElementById(id);
+  const els = {
+    name: $('nameInput'), room: $('roomInput'), vip: $('vipInput'),
+    search: $('searchInput'), status: $('statusText'), results: $('resultsBox'),
+    queue: $('queueList'), chat: $('chatLog'), direct: $('directPlayer'),
+    yt: $('ytPlayer'), placeholder: $('placeholder')
+  };
+
+  let ytPlayer = null;
+  let ytReady = false;
+  let pendingVideo = null;
+  let currentKey = null;
+  let currentRoomState = null;
+  let remoteAction = false;
+  let remoteTimer = null;
+  let clientId = localStorage.getItem('c2g_client_id');
+
+  if (!clientId) {
+    clientId = (crypto.randomUUID ? crypto.randomUUID() : 'c2g_' + Math.random().toString(36).slice(2) + Date.now());
+    localStorage.setItem('c2g_client_id', clientId);
+  }
+
+  els.name.value = localStorage.getItem('c2g_name') || '';
+  els.room.value = 'general';
+
+  function status(message) { els.status.textContent = message || ''; }
+  function setRemote(value) {
+    remoteAction = value;
+    clearTimeout(remoteTimer);
+    if (value) remoteTimer = setTimeout(() => { remoteAction = false; }, 1200);
+  }
+  function isController() {
+    const me = currentRoomState?.users?.find(u => u.id === socket.id);
+    return Boolean(me && (me.isHost || me.isVip));
+  }
+  function updateControlAccess() {
+    const allowed = isController();
+    $('btnPlayPause').disabled = !allowed;
+    $('btnNext').disabled = !allowed;
+    $('btnClearQueue').disabled = !allowed;
+    $('controlHint').textContent = allowed ? 'Tienes permisos para controlar esta sala.' : 'Solo el anfitrión o un VIP controla la reproducción.';
+  }
+
+  function stopOtherPlayer() {
+    els.direct.pause();
+    els.direct.removeAttribute('src');
+    els.direct.load();
+    els.direct.style.display = 'none';
+    if (ytPlayer && ytPlayer.stopVideo) {
+      try { ytPlayer.stopVideo(); } catch (_) {}
+    }
+  }
+
+  function clearPlayer() {
+    currentKey = null;
+    stopOtherPlayer();
+    els.yt.style.display = 'none';
+    els.placeholder.style.display = 'flex';
+    $('nowPlaying').textContent = 'No hay ningún video.';
+  }
+
+  function loadYouTube(videoId, time, playing) {
+    stopDirectOnly();
+    els.placeholder.style.display = 'none';
+    els.yt.style.display = 'block';
+    if (!ytReady || !ytPlayer) {
+      pendingVideo = { videoId, time, playing };
+      return;
+    }
+    setRemote(true);
+    if (playing) ytPlayer.loadVideoById({ videoId, startSeconds: Math.max(0, time || 0) });
+    else ytPlayer.cueVideoById({ videoId, startSeconds: Math.max(0, time || 0) });
+  }
+
+  function stopDirectOnly() {
+    els.direct.pause();
+    els.direct.removeAttribute('src');
+    els.direct.load();
+    els.direct.style.display = 'none';
+  }
+
+  function loadDirect(url, time, playing) {
+    if (ytPlayer && ytPlayer.stopVideo) { try { ytPlayer.stopVideo(); } catch (_) {} }
+    els.yt.style.display = 'none';
+    els.placeholder.style.display = 'none';
+    els.direct.style.display = 'block';
+    setRemote(true);
+    els.direct.src = url;
+    els.direct.onloadedmetadata = () => {
+      const duration = Number.isFinite(els.direct.duration) ? els.direct.duration : time;
+      els.direct.currentTime = Math.max(0, Math.min(time || 0, duration || 0));
+      if (playing) els.direct.play().catch(() => status('El navegador bloqueó la reproducción automática. Toca Play.'));
+      setTimeout(() => { remoteAction = false; }, 900);
+    };
+    els.direct.onerror = () => status('No se pudo reproducir el enlace. Comprueba que sea un archivo de video compatible.');
+  }
+
+  function applyRoomState(state) {
+    currentRoomState = state;
+    $('roomBadge').textContent = 'Sala: ' + state.roomId;
+    $('queueCount').textContent = (state.queue || []).length;
+    $('userCount').textContent = (state.users || []).length;
+    updateControlAccess();
+
+    els.queue.replaceChildren();
+    (state.queue || []).forEach((item, index) => {
+      const li = document.createElement('li');
+      li.className = 'queue-item';
+      const title = document.createElement('span');
+      title.className = 'queue-title';
+      title.textContent = `${index + 1}. ${item.title || item.url}`;
+      li.appendChild(title);
+      if (isController()) {
+        const controls = document.createElement('span');
+        controls.className = 'actions';
+        const up = document.createElement('button');
+        up.className = 'secondary'; up.textContent = '↑'; up.title = 'Subir';
+        up.disabled = index === 0;
+        up.onclick = () => socket.emit('move_queue_item', { from: index, to: index - 1 });
+        const down = document.createElement('button');
+        down.className = 'secondary'; down.textContent = '↓'; down.title = 'Bajar';
+        down.disabled = index === state.queue.length - 1;
+        down.onclick = () => socket.emit('move_queue_item', { from: index, to: index + 1 });
+        const remove = document.createElement('button');
+        remove.className = 'danger'; remove.textContent = '×'; remove.title = 'Quitar';
+        remove.onclick = () => socket.emit('remove_queue_item', { index });
+        controls.append(up, down, remove);
+        li.appendChild(controls);
+      }
+      els.queue.appendChild(li);
+    });
+
+    $('userList').replaceChildren();
+    (state.users || []).forEach(user => {
+      const li = document.createElement('li');
+      li.className = 'user-item';
+      const label = document.createElement('span');
+      label.textContent = `${user.name}${user.isHost ? ' 👑 Anfitrión' : ''}${user.isVip ? ' ★ VIP' : ''}`;
+      li.appendChild(label);
+      const me = state.users.find(u => u.id === socket.id);
+      if (me && (me.isHost || me.isVip) && user.id !== socket.id) {
+        const kick = document.createElement('button');
+        kick.className = 'danger'; kick.textContent = 'Expulsar';
+        kick.onclick = () => {
+          if (confirm(`¿Expulsar a ${user.name} de esta sala?`)) socket.emit('kick_user', { targetId: user.id });
+        };
+        li.appendChild(kick);
+      }
+      $('userList').appendChild(li);
+    });
+
+    const video = state.currentVideo;
+    if (!video) {
+      clearPlayer();
+      updateControlAccess();
+      return;
+    }
+
+    $('nowPlaying').textContent = video.title || video.url;
+    const key = `${video.type}:${video.id}:${video.url}`;
+    if (key !== currentKey) {
+      currentKey = key;
+      status('Cargando: ' + (video.title || video.url));
+      if (video.type === 'youtube') loadYouTube(video.id, state.currentTime || 0, Boolean(state.isPlaying));
+      else loadDirect(video.url, state.currentTime || 0, Boolean(state.isPlaying));
+    } else {
+      // Corrige el tiempo al recibir estado nuevo, sin recargar el video.
+      const drift = Math.abs(getLocalTime() - (state.currentTime || 0));
+      if (drift > 2.5) syncLocalPlayer(state.currentTime || 0, Boolean(state.isPlaying));
+    }
+  }
+
+  function getLocalTime() {
+    if (els.direct.style.display !== 'none') return els.direct.currentTime || 0;
+    if (ytReady && ytPlayer && ytPlayer.getCurrentTime) {
+      try { return ytPlayer.getCurrentTime() || 0; } catch (_) {}
+    }
+    return 0;
+  }
+
+  function syncLocalPlayer(time, playing) {
+    setRemote(true);
+    if (els.direct.style.display !== 'none') {
+      try { els.direct.currentTime = time; } catch (_) {}
+      if (playing) els.direct.play().catch(() => {});
+      else els.direct.pause();
+    } else if (ytPlayer && ytReady) {
+      try {
+        ytPlayer.seekTo(time, true);
+        if (playing) ytPlayer.playVideo();
+        else ytPlayer.pauseVideo();
+      } catch (_) {}
+    }
+  }
+
+  function appendChat(msg) {
+    const div = document.createElement('div');
+    div.className = 'msg';
+    const strong = document.createElement('strong');
+    strong.textContent = `${msg.sender}${msg.isVip ? ' ★' : ''}: `;
+    const body = document.createTextNode(msg.text || '');
+    div.append(strong, body);
+    els.chat.appendChild(div);
+    while (els.chat.children.length > 100) els.chat.firstChild.remove();
+    els.chat.scrollTop = els.chat.scrollHeight;
+  }
+
+  function renderResults(results) {
+    els.results.replaceChildren();
+    if (!results || !results.length) {
+      const empty = document.createElement('div');
+      empty.className = 'muted'; empty.textContent = 'Sin resultados.';
+      els.results.appendChild(empty);
+      return;
+    }
+    results.forEach(item => {
+      const row = document.createElement('div'); row.className = 'result-item';
+      if (item.thumbnail) {
+        const img = document.createElement('img');
+        img.className = 'thumb'; img.src = item.thumbnail; img.alt = ''; img.loading = 'lazy';
+        row.appendChild(img);
+      }
+      const info = document.createElement('div'); info.className = 'result-info';
+      const title = document.createElement('div'); title.className = 'result-title';
+      title.textContent = item.title || item.url;
+      const actions = document.createElement('div'); actions.className = 'actions';
+      const play = document.createElement('button'); play.textContent = 'Ver ahora';
+      play.disabled = !isController();
+      play.title = play.disabled ? 'Solo anfitrión o VIP' : '';
+      play.onclick = () => socket.emit('add_media', { item, playNow: true });
+      const add = document.createElement('button'); add.className = 'secondary'; add.textContent = '+ Cola';
+      add.onclick = () => socket.emit('add_media', { item, playNow: false });
+      actions.append(play, add); info.append(title, actions); row.appendChild(info);
+      els.results.appendChild(row);
+    });
+  }
+
+  function joinRoom() {
+    const name = els.name.value.trim().slice(0, 24);
+    const room = (els.room.value.trim() || 'general').toLowerCase();
+    if (!/^[a-z0-9_-]{1,32}$/.test(room)) { status('El código admite letras, números, guion y guion bajo (máximo 32).'); return; }
+    if (name) localStorage.setItem('c2g_name', name);
+    els.chat.replaceChildren();
+    currentKey = null;
+    socket.emit('join_room', { roomId: room, userName: name, clientId });
+  }
+
+  socket.on('connect', () => {
+    $('connectionBadge').textContent = 'Conectado';
+    $('connectionBadge').style.color = '#86efac';
+    joinRoom();
+  });
+  socket.on('disconnect', () => {
+    $('connectionBadge').textContent = 'Desconectado';
+    $('connectionBadge').style.color = '#fca5a5';
+    status('Se perdió la conexión. Intentando reconectar…');
+  });
+  socket.on('joined_success', ({ user, roomId }) => {
+    $('userBadge').textContent = user.name;
+    $('roomBadge').textContent = 'Sala: ' + roomId;
+    status('Conectado a la sala ' + roomId + '.');
+  });
+  socket.on('room_state', applyRoomState);
+  socket.on('search_results', ({ results }) => {
+    status(`Resultados encontrados: ${(results || []).length}`);
+    renderResults(results);
+  });
+  socket.on('chat_message', appendChat);
+  socket.on('vip_status', ({ isVip, message }) => {
+    if (isVip) $('userBadge').classList.add('vip');
+    status(message);
+  });
+  socket.on('player_sync', ({ action, time, isPlaying }) => {
+    syncLocalPlayer(time, Boolean(isPlaying));
+  });
+  socket.on('sync_ack', () => {});
+  socket.on('error_msg', message => status(message || 'Ocurrió un error.'));
+  socket.on('banned', data => {
+    status(data?.message || 'No tienes acceso a esta sala.');
+    $('btnJoin').disabled = true;
+  });
+  socket.on('kicked', data => {
+    currentRoomState = null;
+    currentKey = null;
+    clearPlayer();
+    status(data?.message || 'Has sido expulsado.');
+    $('btnJoin').disabled = false;
+  });
+  socket.on('session_replaced', () => status('Esta sesión se abrió en otra pestaña o dispositivo.'));
+  socket.on('room_state', state => {
+    els.chat.replaceChildren();
+    (state.messages || []).forEach(appendChat);
+  });
+
+  $('btnJoin').addEventListener('click', () => { $('btnJoin').disabled = false; joinRoom(); });
+  $('btnVip').addEventListener('click', () => socket.emit('activate_vip', { key: els.vip.value.trim() }));
+  $('btnSearch').addEventListener('click', () => {
+    const query = els.search.value.trim();
+    if (!query) return status('Escribe una búsqueda o pega un enlace.');
+    status('Buscando…'); socket.emit('search_media', { query });
+  });
+  $('btnImport').addEventListener('click', () => {
+    const input = els.search.value.trim();
+    if (!input) return status('Pega un enlace de video o playlist.');
+    status('Cargando enlace o playlist…');
+    socket.emit('add_media', { input, playNow: isController() });
+  });
+  $('btnPlayPause').addEventListener('click', () => {
+    if (!currentRoomState?.currentVideo || !isController()) return;
+    const playing = currentRoomState.isPlaying;
+    socket.emit('player_sync', { action: playing ? 'pause' : 'play', time: getLocalTime() });
+  });
+  $('btnNext').addEventListener('click', () => socket.emit('next_video'));
+  $('btnClearQueue').addEventListener('click', () => {
+    if (confirm('¿Vaciar toda la cola?')) socket.emit('clear_queue');
+  });
+  function sendChat() {
+    const input = $('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+    socket.emit('chat_message', { text });
+    input.value = '';
+  }
+  $('btnSendChat').addEventListener('click', sendChat);
+  $('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
+  $('searchInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnSearch').click(); });
+
+  // Eventos locales de video directo. Los cambios remotos no vuelven a emitirse.
+  els.direct.addEventListener('play', () => { if (!remoteAction) socket.emit('player_sync', { action: 'play', time: els.direct.currentTime }); });
+  els.direct.addEventListener('pause', () => { if (!remoteAction && !els.direct.ended) socket.emit('player_sync', { action: 'pause', time: els.direct.currentTime }); });
+  els.direct.addEventListener('seeked', () => { if (!remoteAction) socket.emit('player_sync', { action: 'seek', time: els.direct.currentTime }); });
+  els.direct.addEventListener('ended', () => { if (!remoteAction && isController()) socket.emit('next_video'); });
+
+  const apiScript = document.createElement('script');
+  apiScript.src = 'https://www.youtube.com/iframe_api';
+  document.head.appendChild(apiScript);
+  window.onYouTubeIframeAPIReady = () => {
+    ytPlayer = new YT.Player('ytPlayer', {
+      width: '100%', height: '100%',
+      playerVars: { playsinline: 1, rel: 0, origin: location.origin },
+      events: {
+        onReady: () => {
+          ytReady = true;
+          if (pendingVideo) {
+            const p = pendingVideo; pendingVideo = null;
+            loadYouTube(p.videoId, p.time, p.playing);
+          }
+        },
+        onStateChange: event => {
+          if (remoteAction || !ytPlayer || !isController()) return;
+          let time = 0;
+          try { time = ytPlayer.getCurrentTime() || 0; } catch (_) {}
+          if (event.data === YT.PlayerState.PLAYING) socket.emit('player_sync', { action: 'play', time });
+          else if (event.data === YT.PlayerState.PAUSED) socket.emit('player_sync', { action: 'pause', time });
+          else if (event.data === YT.PlayerState.ENDED) socket.emit('next_video');
+        },
+        onError: () => status('YouTube no pudo reproducir este video. Puede tener restricciones de inserción.')
+      }
+    });
+  };
+})();
+</script>
+</body>
+</html>
